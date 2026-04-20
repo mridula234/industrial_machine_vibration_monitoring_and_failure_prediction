@@ -1,0 +1,73 @@
+import customtkinter as ctk
+import random, threading, time
+
+# ------------------ CO2: Linear Transformation ------------------
+# Equation:  vib' = (scale × vib_raw) + offset
+def linear_transform(v, scale=1.5, offset=2):
+    return round(scale * v + offset, 2)
+
+# ------------------ SENSOR DATA GENERATION ------------------
+# Random signals + CO2 equation applied
+def generate_sensor_data():
+    raw_vib = random.normalvariate(5, 1)
+
+    # occasional vibration spike
+    if random.random() > 0.95:
+        raw_vib += random.normalvariate(10, 3)
+
+    vib = linear_transform(raw_vib)        # ← CO2 equation used here
+    temp = round(random.normalvariate(60, 5), 2)
+    load = round(random.normalvariate(70, 10), 2)
+
+    return vib, temp, load
+
+# ------------------ CO5: Predictive Model ------------------
+# Simple rule-based condition:
+# If (vibration > 12) OR (temperature > 80) OR (load > 95) → FAILURE RISK
+def predict_failure(v, t, l):
+    return (" FAILURE RISK", "#ff3b3b") if (v > 12 or t > 80 or l > 95) else ("NORMAL", "#32cd32")
+
+# ------------------ CO4: Time-Dependent Monitoring ------------------
+# Repeats every second (real-time)
+def update_loop():
+    while True:
+        vib, temp, load = generate_sensor_data()
+        status, color = predict_failure(vib, temp, load)
+
+        vibration_value.configure(text=f"{vib} mm/s")
+        temperature_value.configure(text=f"{temp} °C")
+        load_value.configure(text=f"{load} %")
+        status_label.configure(text=status, text_color=color)
+
+        time.sleep(1)
+
+# ------------------ UI ------------------
+ctk.set_appearance_mode("dark")
+ctk.set_default_color_theme("blue")
+
+app = ctk.CTk()
+app.title("Industrial Machine Vibration Dashboard")
+app.geometry("600x500")
+
+ctk.CTkLabel(app, text="📊 Machine Vibration Monitoring", font=("Arial", 26, "bold")).pack(pady=20)
+
+frame = ctk.CTkFrame(app)
+frame.pack(pady=10, fill="both", expand=True)
+
+def card(parent, title, r, c):
+    f = ctk.CTkFrame(parent, corner_radius=15)
+    f.grid(row=r, column=c, padx=20, pady=20)
+    ctk.CTkLabel(f, text=title, font=("Arial", 20)).pack(pady=10)
+    val = ctk.CTkLabel(f, text="--", font=("Arial", 24, "bold"))
+    val.pack()
+    return val
+
+vibration_value = card(frame, "Vibration", 0, 0)
+temperature_value = card(frame, "Temperature", 0, 1)
+load_value = card(frame, "Load", 0, 2)
+
+status_label = ctk.CTkLabel(app, text="Status: --", font=("Arial", 28, "bold"))
+status_label.pack(pady=20)
+
+threading.Thread(target=update_loop, daemon=True).start()
+app.mainloop()
